@@ -21,7 +21,7 @@ public class UiSmokeTest {
    boolean[] ready={false};for(int i=0;i<40&&!ready[0];i++){scenario.onActivity(a->ready[0]=a.loaded);if(!ready[0])Thread.sleep(200);}
    assertTrue("Fixture should load",ready[0]);
    scenario.onActivity(a->{
-     assertEquals(2,a.channels.size());assertTrue(a.categoryNames.contains("News"));assertTrue(a.categoryNames.contains("Sport"));
+     assertNotNull(a.guideTab);assertEquals("TV guide",a.guideTab.getText().toString());assertEquals(a.categoryList.getId(),a.list.getNextFocusLeftId());assertEquals(2,a.channels.size());assertTrue(a.categoryNames.contains("News"));assertTrue(a.categoryNames.contains("Sport"));
      a.group="News";a.refresh();assertEquals(1,a.visible.size());
      a.setFull(true);assertEquals(View.GONE,a.root.getVisibility());assertSame(a.fullscreenLayer,a.video.getParent());
      a.setFull(false);assertEquals(View.VISIBLE,a.root.getVisibility());assertSame(a.watch,a.video.getParent());
