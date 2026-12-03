@@ -8,11 +8,14 @@ import java.util.regex.*;
 /** M3U reader; independent of Android so it can be tested with javac. */
 public final class Playlist {
     public static final class Channel {
-        public final String name, group, id, url;
+        public final String name, group, id, url, kind, mediaId, detail;
         public Channel(String name, String group, String id, String url) {
-            this.name=name; this.group=group; this.id=id; this.url=url;
+            this(name,group,id,url,"live","","");
         }
-        public String key() { return id.isEmpty() ? group+"\n"+name : id+"\n"+name; }
+        public Channel(String name,String group,String id,String url,String kind,String mediaId,String detail){
+            this.name=name;this.group=group;this.id=id;this.url=url;this.kind=kind;this.mediaId=mediaId;this.detail=detail;
+        }
+        public String key() { return !kind.equals("live") ? kind+":"+mediaId : (id.isEmpty() ? group+"\n"+name : id+"\n"+name); }
     }
     public final List<Channel> channels = new ArrayList<>();
     public String guideUrl = "";

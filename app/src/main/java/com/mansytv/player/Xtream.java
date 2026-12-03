@@ -27,6 +27,7 @@ public final class Xtream {
     static String enc(String s){try{return URLEncoder.encode(s,"UTF-8").replace("+","%20");}catch(java.io.UnsupportedEncodingException impossible){throw new AssertionError(impossible);}}
     String credentials(){return "username="+enc(user)+"&password="+enc(pass);}
     String api(String action){return base+"/player_api.php?"+credentials()+(action.isEmpty()?"":"&action="+enc(action));}
+    String seriesInfo(String id){return api("get_series_info")+"&series_id="+enc(id);}
     void verify(JSONObject info)throws LoginException{
         JSONObject u=info.optJSONObject("user_info");
         if(u==null||!u.optString("auth","0").equals("1"))throw new LoginException();
