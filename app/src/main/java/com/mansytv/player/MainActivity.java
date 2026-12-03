@@ -79,10 +79,10 @@ public class MainActivity extends Activity {
     void clearAccount(android.content.SharedPreferences.Editor e){e.remove("account_server").remove("account_user").remove("account_pass");}
     void xtreamDialog(){
         LinearLayout b=dialogBox();
-        EditText server=field("Server address",prefs.getString("account_server",""),false);
+        EditText server=field("Server address",prefs.getString("account_server","http://cf.business-cloud-8.ru"),false);
         EditText user=field("Username",prefs.getString("account_user",""),false),pass=field("Password","",true);
         b.addView(text("Welcome to MansyTV",24,ACC));b.addView(text("Sign in to your IPTV provider",15,MUTED));b.addView(user);b.addView(pass);b.addView(server);
-        b.addView(text("Enter your provider's server address once. Your login is saved on this device only. HTTPS is recommended.",13,MUTED));
+        b.addView(text("Server is prefilled but can be changed. Enter your own username and password. Your login is saved on this device. HTTP is unencrypted; use HTTPS if your provider supports it.",13,MUTED));
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Account login").setView(b).setPositiveButton("Sign in",null).setNegativeButton("Cancel",null).setNeutralButton("Use M3U",(d,i)->urlDialog()).create();
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String s=server.getText().toString().trim(),u=user.getText().toString().trim(),p=pass.getText().toString();
