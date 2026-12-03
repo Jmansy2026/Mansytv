@@ -1,4 +1,4 @@
-# MansyTV 0.5.1 — Ultimate Player preview
+# MansyTV 0.5.2 — Ultimate Player preview
 
 Independent TV IPTV player, inspired by the usability of established players, not their source code. No media or user credentials bundled. Use authorised streams only.
 
@@ -8,4 +8,6 @@ CI builds the debug APK, runs model tests and gates publication on a fixture-bas
 
 Guide search matches upcoming programme titles and channel names, with unique XMLTV display-name fallback for unmatched IDs. Provider/A–Z/Z–A sorting and explicit audio, subtitle and video track selection are available. See BENCHMARK.md for research priorities.
 
-The 0.5.1 interface uses a consistent dark TV theme, dedicated guide navigation, readable category rows, a clock and more prominent fullscreen control. Visual polish still requires physical-TV review.
+The 0.5.2 interface uses a consistent dark TV theme, dedicated guide navigation, readable category rows, a clock and more prominent fullscreen control. Visual polish still requires physical-TV review.
+
+VOD and series accept common wrapped/indexed JSON responses and retry per category when the provider's bulk catalogue is empty or unavailable. Partial failures are visible and refresh retries them. Provider integration is not verified until tested on the actual account.

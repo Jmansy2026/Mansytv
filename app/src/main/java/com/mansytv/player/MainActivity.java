@@ -27,9 +27,9 @@ public class MainActivity extends Activity {
     static final int BG=0xff090e18,PANEL=0xff182235,ACC=0xff50e3c2,WHITE=0xfff5f8fa,MUTED=0xffb2bfd0;
     static final int OPEN=101;
     final ExecutorService worker=Executors.newSingleThreadExecutor();
-    final ExecutorService catalogWorker=Executors.newSingleThreadExecutor(),guideWorker=Executors.newSingleThreadExecutor();
+    final ExecutorService catalogWorker=Executors.newFixedThreadPool(2),guideWorker=Executors.newSingleThreadExecutor();
     final ArrayList<Playlist.Channel> movies=new ArrayList<>(),series=new ArrayList<>(),episodes=new ArrayList<>();
-    String section="live",seriesTitle=""; boolean moviesReady=false,seriesReady=false,catalogBusy=false; int catalogGeneration=0;
+    String section="live",seriesTitle=""; boolean moviesReady=false,seriesReady=false,catalogBusy=false; volatile int catalogGeneration=0;
     ListView categoryList; ArrayAdapter<String> categoryAdapter; final ArrayList<String> categoryNames=new ArrayList<>();
     TextView sectionLabel,headerClock; Button liveTab,movieTab,seriesTab,guideTab; FrameLayout shell,fullscreenLayer;
     final ArtworkLoader artwork=new ArtworkLoader(); final Handler clock=new Handler(Looper.getMainLooper()); boolean recentOnly=false; int retryCount=0; long playbackToken=0; String scope="";
@@ -144,16 +144,24 @@ public class MainActivity extends Activity {
     Xtream savedAccount(){return new Xtream(prefs.getString("account_server",""),prefs.getString("account_user",""),prefs.getString("account_pass",""));}
     void loadCatalog(String kind){
         if(!prefs.contains("account_server")){status.setText("Sign in with your account to browse movies and series.");return;}
-        final Xtream account=savedAccount();int job=++catalogGeneration;catalogBusy=true;status.setText("Loading "+sectionName()+"…");
+        final Xtream account=savedAccount();final int job=++catalogGeneration;catalogBusy=true;status.setText("Loading "+sectionName()+"…");
         catalogWorker.execute(()->{
             try{
-                String stem=kind.equals("movie")?"vod":"series";
-                org.json.JSONArray cats;
-                try{cats=new org.json.JSONArray(readJson(account.api("get_"+stem+"_categories")));}catch(Exception e){cats=new org.json.JSONArray();}
-                String action=kind.equals("movie")?"get_vod_streams":"get_series";
-                List<Playlist.Channel> data=MediaCatalog.catalog(account,kind,cats,new org.json.JSONArray(readJson(account.api(action))));
-                runOnUiThread(()->{if(job!=catalogGeneration||isFinishing()||isDestroyed())return;ArrayList<Playlist.Channel> target=kind.equals("movie")?movies:series;target.clear();target.addAll(data);if(kind.equals("movie"))moviesReady=true;else seriesReady=true;catalogBusy=false;refresh();if(data.isEmpty())status.setText("Your provider returned no "+(kind.equals("movie")?"movies":"series")+".");});
-            }catch(Exception e){catalogFailed(job,"Unable to load this catalogue. Select the tab again to retry.");}
+                CatalogFetcher.Result result=CatalogFetcher.load(account,kind,this::readJson,()->job!=catalogGeneration||Thread.currentThread().isInterrupted(),(entries,done,total)->runOnUiThread(()->{
+                    if(job!=catalogGeneration||isFinishing()||isDestroyed())return;
+                    ArrayList<Playlist.Channel> target=kind.equals("movie")?movies:series;target.clear();target.addAll(entries);refresh();
+                    status.setText("Loading categories "+done+"/"+total+" · "+entries.size()+" titles");
+                }));
+                runOnUiThread(()->{
+                    if(job!=catalogGeneration||isFinishing()||isDestroyed())return;
+                    ArrayList<Playlist.Channel> target=kind.equals("movie")?movies:series;target.clear();target.addAll(result.entries);
+                    boolean complete=result.failed==0&&!result.entries.isEmpty();
+                    if(kind.equals("movie"))moviesReady=complete;else seriesReady=complete;
+                    catalogBusy=false;refresh();
+                    if(result.failed>0)status.setText(result.entries.size()+" titles loaded; "+result.failed+" categories unavailable. Refresh to retry.");
+                    else if(result.entries.isEmpty())status.setText("Provider returned no "+(kind.equals("movie")?"movies":"series")+". Refresh to retry.");
+                });
+            }catch(InterruptedException ignored){}catch(Exception e){catalogFailed(job,"Provider catalogue unavailable. Press Refresh to retry.");}
         });
     }
     void catalogFailed(int job,String message){runOnUiThread(()->{if(job==catalogGeneration&&!isFinishing()&&!isDestroyed()){catalogBusy=false;status.setText(message);toast(message);}});}
@@ -219,7 +227,7 @@ public class MainActivity extends Activity {
         });
     }
     String readJson(String url)throws Exception{
-        try(InputStream in=capped(net(url),64L*1024*1024);Reader r=new InputStreamReader(in,StandardCharsets.UTF_8)){
+        try(InputStream in=capped(unzip(net(url)),96L*1024*1024);Reader r=new InputStreamReader(in,StandardCharsets.UTF_8)){
             StringBuilder b=new StringBuilder();char[] chunk=new char[8192];int n;
             while((n=r.read(chunk))!=-1)b.append(chunk,0,n);
             return b.toString();
@@ -249,7 +257,7 @@ public class MainActivity extends Activity {
     void itemMenu(Playlist.Channel c){
         new AlertDialog.Builder(this).setTitle(c.name).setItems(new String[]{c.kind.equals("series")?"Browse seasons":"Play",favourites.contains(c.key())?"Remove favourite":"Add favourite","Details","Play from beginning"},(d,i)->{if(i==0)play(c);if(i==1)toggleFav(c);if(i==2)new AlertDialog.Builder(this).setTitle(c.name).setMessage(c.group+"\n\n"+(c.kind.equals("live")?guide.summary(c):c.detail)).setPositiveButton("OK",null).show();if(i==3){if(c.kind.equals("series"))openSeries(c);else startPlayback(c,0);}}).show();
     }
-    void settingsDialog(){new AlertDialog.Builder(this).setTitle("MansyTV settings").setItems(new String[]{"Accounts & profiles","Manage playlist","Programme guide source","Picture size","Playback buffer","About MansyTV"},(d,i)->{if(i==0)profilesDialog();if(i==1)addMenu();if(i==2)guideDialog();if(i==3)pictureDialog();if(i==4)bufferDialog();if(i==5)new AlertDialog.Builder(this).setTitle("MansyTV 0.5.1").setMessage("Independent IPTV player. No content included. Use only authorised streams. Provider controls catalogue, guide and stream quality.").setPositiveButton("OK",null).show();}).show();}
+    void settingsDialog(){new AlertDialog.Builder(this).setTitle("MansyTV settings").setItems(new String[]{"Accounts & profiles","Manage playlist","Programme guide source","Picture size","Playback buffer","About MansyTV"},(d,i)->{if(i==0)profilesDialog();if(i==1)addMenu();if(i==2)guideDialog();if(i==3)pictureDialog();if(i==4)bufferDialog();if(i==5)new AlertDialog.Builder(this).setTitle("MansyTV 0.5.2").setMessage("Independent IPTV player. No content included. Use only authorised streams. Provider controls catalogue, guide and stream quality.").setPositiveButton("OK",null).show();}).show();}
     List<AccountProfiles.Profile> profiles(){return AccountProfiles.parse(prefs.getString("profiles","[]"));}
     void storeProfile(String s,String u,String p){prefs.edit().putString("profiles",AccountProfiles.encode(AccountProfiles.save(profiles(),new AccountProfiles.Profile(s,u,p)))).apply();}
     void profilesDialog(){

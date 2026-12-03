@@ -5,20 +5,24 @@ import java.util.*;
 final class MediaCatalog {
     static Map<String,String> groups(JSONArray cats){
         Map<String,String> out=new LinkedHashMap<>();
-        for(int i=0;i<cats.length();i++){JSONObject c=cats.optJSONObject(i);if(c!=null)out.put(c.optString("category_id"),c.optString("category_name","Other"));}
+        for(int i=0;i<cats.length();i++){JSONObject c=cats.optJSONObject(i);if(c!=null)out.put(value(c,"category_id",value(c,"id","")),value(c,"category_name",value(c,"name","Other")));}
         return out;
     }
     static String value(JSONObject o,String key,String fallback){String v=o.isNull(key)?"":o.optString(key,"");return v.isEmpty()?fallback:v;}
     static String extension(JSONObject s){String ext=value(s,"container_extension","mp4").toLowerCase(Locale.ROOT);return ext.matches("[a-z0-9]{1,8}")?ext:"mp4";}
     static String path(Xtream x,String type,String id,String ext){return x.base+"/"+type+"/"+Xtream.enc(x.user)+"/"+Xtream.enc(x.pass)+"/"+id+"."+ext;}
     static List<Playlist.Channel> catalog(Xtream x,String kind,JSONArray cats,JSONArray items){
+        return catalog(x,kind,cats,items,"");
+    }
+    static List<Playlist.Channel> catalog(Xtream x,String kind,JSONArray cats,JSONArray items,String categoryFallback){
         Map<String,String> g=groups(cats);List<Playlist.Channel> out=new ArrayList<>();
         boolean series=kind.equals("series");
         for(int i=0;i<items.length();i++){
             JSONObject s=items.optJSONObject(i);if(s==null)continue;
-            String id=value(s,series?"series_id":"stream_id","");
+            String id=value(s,series?"series_id":"stream_id",value(s,"id",""));
             if(!id.matches("[0-9]+"))continue;
-            String name=value(s,"name","Title "+id),group=g.getOrDefault(s.optString("category_id"),"Other");
+            String name=value(s,"name",value(s,"title","Title "+id));String category=value(s,"category_id",categoryFallback);if(category.equals("0")&&!categoryFallback.isEmpty())category=categoryFallback;
+            String group=g.getOrDefault(category,value(s,"category_name","Other"));
             String detail=value(s,"plot",value(s,"genre",value(s,"rating","")));
             Playlist.Channel c=new Playlist.Channel(name,group,"",series?"":path(x,"movie",id,extension(s)),kind,id,detail);c.artwork=Playlist.httpUrl(value(s,series?"cover":"stream_icon",""),"");out.add(c);
         }
