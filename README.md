@@ -14,3 +14,6 @@ VOD and series accept common wrapped/indexed JSON responses and retry per catego
 
 ## 0.6.0
 Guide update in toolbar and guide, XMLTV plus per-stream Xtream EPG fallback, fullscreen D-pad up/down channel switching and left guide shortcut when player controls are hidden, player reuse for live streams, new vector logo and banner and gradient background. Programme availability and actual playback depend on provider and TV. 
+
+## 0.6.1 — Playback integration test
+Publication also requires the emulator to download a generated XMLTV guide, match programmes, update via the guide button, decode two synthetic HTTP video streams and switch with the remote D-pad while reusing the player. No real provider credentials or test videos ship in the app. Physical television and subscription provider verification remain separate.
