@@ -42,3 +42,10 @@ jobs:
           else
             gh release create v0.2.0 MansyTV.apk --title "MansyTV v0.2.0" --notes "Direct account login with standard Xtream API. Provider compatibility and device playback not yet verified."
           fi
+      - name: Update original Downloader link
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v0.1.0 MansyTV.apk --clobber
+          gh release edit v0.1.0 --title "MansyTV original download (updated to v0.2.0)" --notes "This original download now serves MansyTV v0.2.0 Account Login Edition. For version history see the v0.2.0 release."
