@@ -11,15 +11,16 @@ final class Guide {
         Programme(long start,long end,String title,String description){this.start=start;this.end=end;this.title=title;this.description=description;}
     }
     final Map<String,List<Programme>> byChannel=new HashMap<>();
+    final Map<String,List<Programme>> perStream=new HashMap<>();
     final Map<String,String> displayNames=new HashMap<>();
     final Set<String> ambiguousNames=new HashSet<>();
     static String normalized(String s){return s.trim().toLowerCase(Locale.ROOT).replaceAll("\\s+"," ");}
     void registerName(String name,String id){String key=normalized(name);if(key.isEmpty()||id==null||id.isEmpty()||ambiguousNames.contains(key))return;String old=displayNames.putIfAbsent(key,id);if(old!=null&&!old.equals(id)){displayNames.remove(key);ambiguousNames.add(key);}}
-    List<Programme> programmes(Playlist.Channel c){List<Programme> exact=byChannel.get(c.id);if(exact!=null&&!exact.isEmpty())return exact;String match=displayNames.get(normalized(c.name));return match==null?Collections.emptyList():byChannel.getOrDefault(match,Collections.emptyList());}
+    List<Programme> programmes(Playlist.Channel c){List<Programme> direct=perStream.get(c.mediaId);if(direct!=null&&!direct.isEmpty())return direct;List<Programme> exact=byChannel.get(c.id);if(exact!=null&&!exact.isEmpty())return exact;String match=displayNames.get(normalized(c.name));if(match==null)match=displayNames.get(normalized(c.id));return match==null?Collections.emptyList():byChannel.getOrDefault(match,Collections.emptyList());}
     boolean matches(Playlist.Channel c,String query,long now){String needle=normalized(query);if(needle.isEmpty())return true;if(normalized(c.name).contains(needle))return true;for(Programme p:programmes(c))if(p.end>now&&normalized(p.title).contains(needle))return true;return false;}
     String summary(Playlist.Channel c){return summaryOf(programmes(c),System.currentTimeMillis());}
     int progress(Playlist.Channel c,long now){for(Programme p:programmes(c))if(p.start<=now&&now<p.end)return (int)((now-p.start)*100/(p.end-p.start));return -1;}
-    static long time(String s){if(s==null)return -1; try{String v=s.trim(); if(v.length()==14)v+=" +0000"; SimpleDateFormat f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US); f.setLenient(false); Date d=f.parse(v);return d==null?-1:d.getTime();}catch(Exception e){return -1;}}
+    static long time(String s){if(s==null)return -1; try{String v=s.trim(); if(v.length()==14)v+=" +0000";else if(v.matches("[0-9]{14}[+-][0-9]{4}"))v=v.substring(0,14)+" "+v.substring(14); SimpleDateFormat f=new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US); f.setLenient(false); Date d=f.parse(v);return d==null?-1:d.getTime();}catch(Exception e){return -1;}}
     static Guide parse(InputStream in) throws Exception {
         Guide g=new Guide(); XmlPullParser x=Xml.newPullParser(); x.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL,false);x.setInput(in,null);
         String id=null,channelId=null,title="",description=""; long start=-1,end=-1; long now=System.currentTimeMillis();

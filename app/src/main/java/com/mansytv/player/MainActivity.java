@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     final Runnable tick=new Runnable(){public void run(){updateClock();savePosition();if(loaded&&!full&&current!=null)updateNow();clock.postDelayed(this,15000);}};
     final ArrayList<Playlist.Channel> channels=new ArrayList<>(),visible=new ArrayList<>();
     final HashSet<String> favourites=new HashSet<>();
-    Guide guide=new Guide();
+    Guide guide=new Guide(); GuideScreen openGuide; String guideSource="",guideMessage="Guide not loaded"; boolean guideLoading=false; long guideUpdated=0; final Set<String> epgAttempted=new HashSet<>(); final ExecutorService shortGuideWorker=Executors.newFixedThreadPool(2); TextView zapInfo; Player.Listener playbackListener; final Runnable hideZap=()->{if(zapInfo!=null)zapInfo.setVisibility(View.GONE);};
     android.content.SharedPreferences prefs;
     LinearLayout root,body,side,watch,header; ListView list; PlayerView video; ExoPlayer player; TextView title,status,now; Button favButton; ArrayAdapter<Playlist.Channel> adapter;
     Playlist.Channel current; String group="All channels",query=""; boolean favOnly=false,full=false,loaded=false; int generation=0,epgGeneration=0;
@@ -49,16 +49,16 @@ public class MainActivity extends Activity {
     LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.HORIZONTAL);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     void build(){
-        shell=new FrameLayout(this);shell.setBackgroundColor(Color.BLACK);root=col();root.setBackgroundColor(BG);root.setPadding(dp(20),dp(12),dp(20),dp(12));shell.addView(root,new FrameLayout.LayoutParams(-1,-1));fullscreenLayer=new FrameLayout(this);fullscreenLayer.setBackgroundColor(Color.BLACK);fullscreenLayer.setVisibility(View.GONE);shell.addView(fullscreenLayer,new FrameLayout.LayoutParams(-1,-1));setContentView(shell);
+        shell=new FrameLayout(this);shell.setBackgroundColor(Color.BLACK);root=col();root.setBackgroundResource(R.drawable.cinema_background);root.setPadding(dp(20),dp(12),dp(20),dp(12));shell.addView(root,new FrameLayout.LayoutParams(-1,-1));fullscreenLayer=new FrameLayout(this);fullscreenLayer.setBackgroundColor(Color.BLACK);fullscreenLayer.setVisibility(View.GONE);shell.addView(fullscreenLayer,new FrameLayout.LayoutParams(-1,-1));setContentView(shell);
         if(Build.VERSION.SDK_INT>=35)root.setOnApplyWindowInsetsListener((v,i)->{android.graphics.Insets z=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());v.setPadding(dp(20)+z.left,dp(12)+z.top,dp(20)+z.right,dp(12)+z.bottom);return i;});
         header=col();root.addView(header,new LinearLayout.LayoutParams(-1,-2));
-        LinearLayout mast=row();header.addView(mast);TextView brand=text("MANSY",26,WHITE);brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));brand.setLetterSpacing(.06f);mast.addView(brand);TextView mark=text("TV",26,ACC);mark.setTypeface(null,Typeface.BOLD);mast.addView(mark);
+        LinearLayout mast=row();header.addView(mast);ImageView brandIcon=new ImageView(this);brandIcon.setImageResource(R.drawable.icon);LinearLayout.LayoutParams logoParams=new LinearLayout.LayoutParams(dp(38),dp(38));logoParams.rightMargin=dp(8);mast.addView(brandIcon,logoParams);TextView brand=text("MANSY",26,WHITE);brand.setTypeface(Typeface.create("sans-serif-medium",Typeface.BOLD));brand.setLetterSpacing(.06f);mast.addView(brand);TextView mark=text("TV",26,ACC);mark.setTypeface(null,Typeface.BOLD);mast.addView(mark);
         headerClock=text("",15,MUTED);headerClock.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);mast.addView(headerClock,new LinearLayout.LayoutParams(0,dp(38),1));updateClock();
         LinearLayout tabs=row();header.addView(tabs);
         liveTab=button("Live TV",()->switchSection("live"));movieTab=button("Movies",()->switchSection("movie"));seriesTab=button("Series",()->switchSection("series"));guideTab=button("TV guide",this::showGuide);
         for(Button tab:new Button[]{liveTab,movieTab,seriesTab,guideTab}){LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(0,dp(46),1);tp.setMargins(dp(3),dp(3),dp(3),dp(3));tabs.addView(tab,tp);}
         HorizontalScrollView scroll=new HorizontalScrollView(this);scroll.setHorizontalScrollBarEnabled(false);LinearLayout toolbar=row();scroll.addView(toolbar);header.addView(scroll);
-        toolbar.addView(button("Search",this::search));toolbar.addView(button("Favourites",()->{favOnly=!favOnly;recentOnly=false;group="All channels";refresh();}));toolbar.addView(button("Recent",()->{recentOnly=!recentOnly;favOnly=false;group="All channels";refresh();}));toolbar.addView(button("Sort",this::sortDialog));toolbar.addView(button("Settings",this::settingsDialog));toolbar.addView(button("Refresh",()->{if(section.equals("movie")||section.equals("series")){if(section.equals("movie"))moviesReady=false;else seriesReady=false;switchSection(section);}else if(section.equals("episode"))switchSection("series");else if(hasSource())reloadSource();else xtreamDialog();}));
+        toolbar.addView(button("Update TV guide",this::refreshGuide));toolbar.addView(button("Search",this::search));toolbar.addView(button("Favourites",()->{favOnly=!favOnly;recentOnly=false;group="All channels";refresh();}));toolbar.addView(button("Recent",()->{recentOnly=!recentOnly;favOnly=false;group="All channels";refresh();}));toolbar.addView(button("Sort",this::sortDialog));toolbar.addView(button("Settings",this::settingsDialog));toolbar.addView(button("Refresh",()->{if(section.equals("movie")||section.equals("series")){if(section.equals("movie"))moviesReady=false;else seriesReady=false;switchSection(section);}else if(section.equals("episode"))switchSection("series");else if(hasSource())reloadSource();else xtreamDialog();}));
         View line=new View(this);line.setBackgroundColor(0xff26374a);LinearLayout.LayoutParams divider=new LinearLayout.LayoutParams(-1,dp(1));divider.setMargins(0,dp(6),0,dp(10));header.addView(line,divider);
         body=new LinearLayout(this);root.addView(body,new LinearLayout.LayoutParams(-1,0,1));side=col();watch=col();
         sectionLabel=text("LIVE TV",20,WHITE);sectionLabel.setTypeface(null,Typeface.BOLD);side.addView(sectionLabel);
@@ -101,9 +101,9 @@ public class MainActivity extends Activity {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY|View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
             if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(false);android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null){c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());}}
-            video.requestFocus();video.hideController();
+            video.requestFocus();video.hideController();showZap();
         }else{
-            fullscreenLayer.setVisibility(View.GONE);root.setVisibility(View.VISIBLE);
+            fullscreenLayer.setVisibility(View.GONE);if(zapInfo!=null)zapInfo.setVisibility(View.GONE);root.setVisibility(View.VISIBLE);
             watch.addView(video,2,new LinearLayout.LayoutParams(-1,0,1));
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);getWindow().getDecorView().setSystemUiVisibility(0);
             if(Build.VERSION.SDK_INT>=30){getWindow().setDecorFitsSystemWindows(true);android.view.WindowInsetsController c=getWindow().getInsetsController();if(c!=null)c.show(WindowInsets.Type.systemBars());}
@@ -112,7 +112,11 @@ public class MainActivity extends Activity {
     }
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getKeyCode()==KeyEvent.KEYCODE_BACK){setFull(false);return true;}
-        if(full&&e.getAction()==KeyEvent.ACTION_DOWN&&(e.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_UP||e.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_DOWN)&&current!=null&&current.kind.equals("live")){stepLive(e.getKeyCode()==KeyEvent.KEYCODE_CHANNEL_UP?1:-1);return true;}
+        if(full&&current!=null&&current.kind.equals("live")){
+            int k=e.getKeyCode();boolean zap=k==KeyEvent.KEYCODE_CHANNEL_UP||k==KeyEvent.KEYCODE_CHANNEL_DOWN||(!video.isControllerFullyVisible()&&(k==KeyEvent.KEYCODE_DPAD_UP||k==KeyEvent.KEYCODE_DPAD_DOWN));
+            if(zap){if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)stepLive(k==KeyEvent.KEYCODE_CHANNEL_UP||k==KeyEvent.KEYCODE_DPAD_UP?1:-1);return true;}
+            if(k==KeyEvent.KEYCODE_DPAD_LEFT&&!video.isControllerFullyVisible()){if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0)showGuide();return true;}
+        }
         if(full&&e.getAction()==KeyEvent.ACTION_DOWN&&e.getKeyCode()==KeyEvent.KEYCODE_MENU){playerMenu();return true;}
         return super.dispatchKeyEvent(e);
     }
@@ -178,7 +182,7 @@ public class MainActivity extends Activity {
         ArrayList<Playlist.Channel> rows=new ArrayList<>();
         for(Playlist.Channel c:channels)if(!section.equals("live")||group.equals("All channels")||group.equals(c.group))rows.add(c);
         if(rows.isEmpty())rows.addAll(channels);
-        new GuideScreen(this,rows,guide,c->{switchSection("live");play(c);setFull(true);}).show();
+        openGuide=new GuideScreen(this,rows,guide,c->{switchSection("live");play(c);setFull(true);});openGuide.show();
     }
     EditText field(String hint,String value,boolean password){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setText(value);e.setInputType(password?InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD:InputType.TYPE_CLASS_TEXT);return e;}
     LinearLayout dialogBox(){LinearLayout b=col();b.setPadding(dp(22),dp(10),dp(22),dp(10));return b;}
@@ -233,9 +237,9 @@ public class MainActivity extends Activity {
             return b.toString();
         }
     }
-    void guideDialog(){EditText e=field("XMLTV URL (XML or GZIP)",prefs.getString("epg",""),false);new AlertDialog.Builder(this).setTitle("Programme guide (EPG)").setView(e).setPositiveButton("Load guide",(d,i)->loadGuide(e.getText().toString().trim())).setNeutralButton("Refresh",(d,i)->loadGuide(prefs.getString("epg",""))).setNegativeButton("Cancel",null).show();}
+    void guideDialog(){EditText e=field("Optional XMLTV URL",prefs.getString("epg_override",""),false);new AlertDialog.Builder(this).setTitle("TV guide source").setMessage("Leave blank to use your IPTV provider automatically.").setView(e).setPositiveButton("Save & update",(d,i)->{String u=e.getText().toString().trim();if(!u.isEmpty()&&Playlist.httpUrl(u,"").isEmpty()){toast("Enter a valid HTTP or HTTPS URL.");return;}prefs.edit().putString("epg_override",u).apply();refreshGuide();}).setNeutralButton("Update now",(d,i)->refreshGuide()).setNegativeButton("Cancel",null).show();}
     void toast(String msg){Toast.makeText(this,msg,Toast.LENGTH_LONG).show();}
-    void clear(){generation++;epgGeneration++;invalidateCatalogs();if(full)setFull(false);release();current=null;channels.clear();guide=new Guide();favourites.clear();android.content.SharedPreferences.Editor editor=prefs.edit().remove("source").remove("epg");clearAccount(editor);editor.apply();new File(getFilesDir(),"playlist.m3u").delete();loaded=false;refresh();status.setText("Add a playlist to start.");title.setText("Ready to watch");now.setText("Select a channel to begin.");}
+    void clear(){generation++;epgGeneration++;invalidateCatalogs();if(full)setFull(false);release();current=null;channels.clear();guide=new Guide();guideSource="";guideLoading=false;guideUpdated=0;guideMessage="Guide not loaded";epgAttempted.clear();favourites.clear();android.content.SharedPreferences.Editor editor=prefs.edit().remove("source").remove("epg").remove("epg_override");clearAccount(editor);editor.apply();new File(getFilesDir(),"playlist.m3u").delete();loaded=false;refresh();status.setText("Add a playlist to start.");title.setText("Ready to watch");now.setText("Select a channel to begin.");}
     static InputStream net(String url) throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(25000);c.setInstanceFollowRedirects(true);c.setRequestProperty("User-Agent","MansyTV/0.4");InputStream in;try{in=c.getInputStream();}catch(Exception e){c.disconnect();throw e;}return new FilterInputStream(in){@Override public void close()throws IOException{try{super.close();}finally{c.disconnect();}}};}
     static InputStream capped(InputStream in,long limit){return new FilterInputStream(in){long n=0;void count(int k)throws IOException{if(k>0&&(n+=k)>limit)throw new IOException("File too large");}@Override public int read()throws IOException{int r=super.read();if(r>=0)count(1);return r;}@Override public int read(byte[] b,int off,int len)throws IOException{int k=super.read(b,off,len);count(k);return k;}};}
     static InputStream unzip(InputStream in)throws IOException{PushbackInputStream p=new PushbackInputStream(in,2);byte[] b=new byte[2];int n=p.read(b);if(n>0)p.unread(b,0,n);return n==2&&(b[0]&255)==31&&(b[1]&255)==139?new GZIPInputStream(p):p;}
@@ -244,8 +248,39 @@ public class MainActivity extends Activity {
     void fail(int job,String msg){runOnUiThread(()->{if(job==generation&&!isFinishing()){status.setText(msg);toast(msg);}});}
     void loadFile(boolean replace){int job=++generation;status.setText("Loading local playlist…");worker.execute(()->{try(Reader r=new InputStreamReader(capped(new FileInputStream(new File(getFilesDir(),"playlist.m3u")),64L*1024*1024),StandardCharsets.UTF_8)){Playlist p=Playlist.parse(r,"");if(p.channels.isEmpty())throw new IOException();runOnUiThread(()->{if(job==generation&&!isFinishing())applyPlaylist(p,replace,"");});}catch(Exception e){fail(job,"Local playlist is invalid.");}});}
     @Override protected void onActivityResult(int req,int result,Intent data){super.onActivityResult(req,result,data);if(req!=OPEN||result!=RESULT_OK||data==null||data.getData()==null)return;Uri uri=data.getData();int job=++generation;status.setText("Importing file…");worker.execute(()->{File tmp=new File(getFilesDir(),"import-"+job+".m3u");try{try(InputStream in=capped(getContentResolver().openInputStream(uri),64L*1024*1024);OutputStream out=new FileOutputStream(tmp)){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}Playlist p;try(Reader r=new InputStreamReader(new FileInputStream(tmp),StandardCharsets.UTF_8)){p=Playlist.parse(r,"");}if(p.channels.isEmpty())throw new IOException();runOnUiThread(()->{if(job!=generation||isFinishing()){tmp.delete();return;}if(!tmp.renameTo(new File(getFilesDir(),"playlist.m3u"))){tmp.delete();toast("Could not save playlist.");return;}android.content.SharedPreferences.Editor editor=prefs.edit().remove("source");clearAccount(editor);editor.apply();applyPlaylist(p,true,"");});}catch(Exception e){tmp.delete();fail(job,"Could not import M3U file.");}});}
-    void applyPlaylist(Playlist p,boolean replace,String fallback){invalidateCatalogs();if(full)setFull(false);release();current=null;scope=sourceScope();loadScopedFavourites(false);title.setText("Ready to watch");now.setText("Select a channel to begin.");channels.clear();channels.addAll(p.channels);loaded=true;group="All channels";query="";favOnly=false;if(replace){guide=new Guide();epgGeneration++;prefs.edit().remove("epg").apply();}refresh();String epg=p.guideUrl.isEmpty()?fallback:p.guideUrl;if(epg.isEmpty())epg=prefs.getString("epg","");if(!epg.isEmpty())loadGuide(epg);list.requestFocus();}
-    void loadGuide(String url){if(Playlist.httpUrl(url,"").isEmpty()){toast("Enter a valid XMLTV URL.");return;}int job=++epgGeneration;toast("Loading programme guide…");guideWorker.execute(()->{try(InputStream in=capped(unzip(net(url)),128L*1024*1024)){Guide g=Guide.parse(in);runOnUiThread(()->{if(job!=epgGeneration||isFinishing())return;guide=g;prefs.edit().putString("epg",url).apply();refresh();toast("Guide loaded: "+g.byChannel.size()+" channel IDs");});}catch(Exception e){runOnUiThread(()->{if(job==epgGeneration&&!isFinishing())toast("Unable to load programme guide.");});}});}
+    void applyPlaylist(Playlist p,boolean replace,String fallback){invalidateCatalogs();if(full)setFull(false);release();current=null;scope=sourceScope();loadScopedFavourites(false);title.setText("Ready to watch");now.setText("Select a channel to begin.");channels.clear();channels.addAll(p.channels);loaded=true;group="All channels";query="";favOnly=false;if(replace){guide=new Guide();epgGeneration++;guideLoading=false;guideUpdated=0;epgAttempted.clear();prefs.edit().remove("epg").remove("epg_override").apply();}refresh();guideSource=p.guideUrl.isEmpty()?fallback:p.guideUrl;if(guideSource.isEmpty())guideSource=prefs.getString("epg","");if(!guideSource.isEmpty()||prefs.contains("account_server"))refreshGuide();else guideMessage="No EPG source configured.";list.requestFocus();}
+    void refreshGuide(){
+        if(!loaded){toast("Load your IPTV account or playlist first.");return;}
+        String url=prefs.getString("epg_override","");if(url.isEmpty())url=guideSource;
+        if(url.isEmpty()&&prefs.contains("account_server")){try{Xtream x=savedAccount();url=x.base+"/xmltv.php?"+x.credentials();}catch(Exception ignored){}}
+        if(url.isEmpty()){guideDialog();return;}loadGuide(url);
+    }
+    void guideChanged(){if(openGuide!=null&&openGuide.isShowing())openGuide.onGuideChanged();}
+    int matchedGuide(){int n=0;for(Playlist.Channel c:channels)if(!guide.programmes(c).isEmpty())n++;return n;}
+    void loadGuide(String url){
+        if(Playlist.httpUrl(url,"").isEmpty()){toast("Enter a valid XMLTV URL.");return;}
+        if(guideLoading){toast("Guide update already running.");return;}
+        int job=++epgGeneration;epgAttempted.clear();guideLoading=true;guideMessage="Updating provider guide…";guideChanged();
+        guideWorker.execute(()->{Guide result=null;try(InputStream in=capped(unzip(net(url)),256L*1024*1024)){result=Guide.parse(in);}catch(Exception ignored){}
+            Guide data=result;runOnUiThread(()->{if(job!=epgGeneration||isFinishing()||isDestroyed())return;guideLoading=false;int matched=0;if(data!=null)for(Playlist.Channel c:channels)if(!data.programmes(c).isEmpty())matched++;
+                if(matched>0){guide=data;guideUpdated=System.currentTimeMillis();guideMessage="Provider guide updated • "+matched+" / "+channels.size()+" channels";prefs.edit().putString("epg",url).apply();}
+                else guideMessage=prefs.contains("account_server")?"XMLTV unavailable • trying individual channel guides":"No matched programmes returned. Check source.";
+                refresh();guideChanged();if(openGuide!=null&&openGuide.isShowing())openGuide.fetchPage();else if(current!=null&&current.kind.equals("live"))fetchChannelGuide(Collections.singletonList(current));
+            });
+        });
+    }
+    void fetchChannelGuide(List<Playlist.Channel> rows){
+        if(guideLoading||!prefs.contains("account_server"))return;Xtream account;try{account=savedAccount();}catch(Exception e){return;}
+        int job=epgGeneration;long now=System.currentTimeMillis();ArrayList<Playlist.Channel> request=new ArrayList<>();
+        for(Playlist.Channel c:rows){boolean covered=false;for(Guide.Programme p:guide.programmes(c))if(p.start<=now&&now<p.end){covered=true;break;}if(c.mediaId.matches("[0-9]+")&&!covered&&epgAttempted.add(c.mediaId))request.add(c);}
+        if(request.isEmpty())return;guideMessage="Fetching individual channel guides…";guideChanged();
+        shortGuideWorker.execute(()->{int success=0;for(Playlist.Channel c:request){if(Thread.currentThread().isInterrupted())return;List<Guide.Programme> ps=Collections.emptyList();
+            try{ps=ProviderEpg.parse(readShortGuide(account.api("get_short_epg")+"&stream_id="+Xtream.enc(c.mediaId)+"&limit=12"));}catch(Exception ignored){}
+            if(ps.isEmpty())try{ps=ProviderEpg.parse(readShortGuide(account.api("get_simple_data_table")+"&stream_id="+Xtream.enc(c.mediaId)));}catch(Exception ignored){}
+            List<Guide.Programme> data=ps;if(!data.isEmpty()){success++;runOnUiThread(()->{if(job!=epgGeneration||isFinishing()||isDestroyed())return;guide.perStream.put(c.mediaId,data);guideUpdated=System.currentTimeMillis();guideChanged();});}
+        }int count=success;runOnUiThread(()->{if(job!=epgGeneration||isFinishing()||isDestroyed())return;guideMessage=count==0?"No additional programmes returned by provider":"Channel guide updated • "+matchedGuide()+" / "+channels.size()+" channels";refresh();guideChanged();});});
+    }
+    String readShortGuide(String url)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setConnectTimeout(4500);c.setReadTimeout(6500);try(InputStream in=capped(c.getInputStream(),4L*1024*1024);Reader r=new InputStreamReader(in,StandardCharsets.UTF_8)){StringBuilder b=new StringBuilder();char[] buf=new char[4096];int n;while((n=r.read(buf))!=-1)b.append(buf,0,n);return b.toString();}finally{c.disconnect();}}
     GradientDrawable focusOutline(){GradientDrawable d=bg(0x104ce0be);d.setStroke(dp(3),ACC);return d;}
     String sourceScope(){return prefs.getString("account_server","")+"\n"+prefs.getString("account_user","")+"\n"+prefs.getString("source","");}
     void loadScopedFavourites(boolean migrate){String key="favourites_"+ViewingHistory.key(scope,"favourites");if(migrate&&!prefs.contains(key)&&prefs.contains("favourites"))prefs.edit().putStringSet(key,new HashSet<>(prefs.getStringSet("favourites",Collections.emptySet()))).remove("favourites").apply();favourites.clear();favourites.addAll(prefs.getStringSet(key,Collections.emptySet()));}
@@ -257,7 +292,7 @@ public class MainActivity extends Activity {
     void itemMenu(Playlist.Channel c){
         new AlertDialog.Builder(this).setTitle(c.name).setItems(new String[]{c.kind.equals("series")?"Browse seasons":"Play",favourites.contains(c.key())?"Remove favourite":"Add favourite","Details","Play from beginning"},(d,i)->{if(i==0)play(c);if(i==1)toggleFav(c);if(i==2)new AlertDialog.Builder(this).setTitle(c.name).setMessage(c.group+"\n\n"+(c.kind.equals("live")?guide.summary(c):c.detail)).setPositiveButton("OK",null).show();if(i==3){if(c.kind.equals("series"))openSeries(c);else startPlayback(c,0);}}).show();
     }
-    void settingsDialog(){new AlertDialog.Builder(this).setTitle("MansyTV settings").setItems(new String[]{"Accounts & profiles","Manage playlist","Programme guide source","Picture size","Playback buffer","About MansyTV"},(d,i)->{if(i==0)profilesDialog();if(i==1)addMenu();if(i==2)guideDialog();if(i==3)pictureDialog();if(i==4)bufferDialog();if(i==5)new AlertDialog.Builder(this).setTitle("MansyTV 0.5.2").setMessage("Independent IPTV player. No content included. Use only authorised streams. Provider controls catalogue, guide and stream quality.").setPositiveButton("OK",null).show();}).show();}
+    void settingsDialog(){new AlertDialog.Builder(this).setTitle("MansyTV settings").setItems(new String[]{"Accounts & profiles","Manage playlist","Programme guide source","Picture size","Playback buffer","About MansyTV"},(d,i)->{if(i==0)profilesDialog();if(i==1)addMenu();if(i==2)guideDialog();if(i==3)pictureDialog();if(i==4)bufferDialog();if(i==5)new AlertDialog.Builder(this).setTitle("MansyTV 0.6.0").setMessage("Independent IPTV player. No content included. Use only authorised streams. Provider controls catalogue, guide and stream quality.").setPositiveButton("OK",null).show();}).show();}
     List<AccountProfiles.Profile> profiles(){return AccountProfiles.parse(prefs.getString("profiles","[]"));}
     void storeProfile(String s,String u,String p){prefs.edit().putString("profiles",AccountProfiles.encode(AccountProfiles.save(profiles(),new AccountProfiles.Profile(s,u,p)))).apply();}
     void profilesDialog(){
@@ -287,7 +322,13 @@ public class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle(type==C.TRACK_TYPE_AUDIO?"Audio tracks":type==C.TRACK_TYPE_TEXT?"Subtitles":"Video quality").setSingleChoiceItems(labels.toArray(new String[0]),selected,(d,i)->{if(player==activePlayer){TrackSelectionParameters.Builder builder=player.getTrackSelectionParameters().buildUpon().clearOverridesOfType(type).setTrackTypeDisabled(type,type==C.TRACK_TYPE_TEXT&&i==1);if(overrides.get(i)!=null)builder.setOverrideForType(overrides.get(i));player.setTrackSelectionParameters(builder.build());}d.dismiss();}).setNegativeButton("Cancel",null).show();
     }
-    void stepLive(int direction){if(channels.isEmpty()||current==null||!current.kind.equals("live"))return;List<Playlist.Channel> candidates=section.equals("live")&&!visible.isEmpty()?visible:channels;int i=candidates.indexOf(current);i=i<0?0:(i+direction+candidates.size())%candidates.size();play(candidates.get(i));}
+    void stepLive(int direction){if(channels.isEmpty()||current==null||!current.kind.equals("live"))return;List<Playlist.Channel> candidates=section.equals("live")&&!visible.isEmpty()&&visible.contains(current)?visible:channels;int i=candidates.indexOf(current);i=i<0?0:(i+direction+candidates.size())%candidates.size();play(candidates.get(i));}
+    void showZap(){if(!full||current==null||!current.kind.equals("live"))return;
+        if(zapInfo==null){zapInfo=text("",18,WHITE);zapInfo.setPadding(dp(20),dp(15),dp(20),dp(15));zapInfo.setMaxLines(4);zapInfo.setBackground(bg(0xed101a29));}
+        if(zapInfo.getParent()!=null)((ViewGroup)zapInfo.getParent()).removeView(zapInfo);
+        FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);p.setMargins(dp(20),0,dp(20),dp(20));fullscreenLayer.addView(zapInfo,p);
+        zapInfo.setText((channels.indexOf(current)+1)+"   "+current.name+"\n"+guide.summary(current)+"\n↑ ↓ Change channel    •    ← Guide    •    OK Controls");zapInfo.setVisibility(View.VISIBLE);clock.removeCallbacks(hideZap);clock.postDelayed(hideZap,3500);
+    }
     void play(Playlist.Channel c){
         if(c.kind.equals("series")){openSeries(c);return;}
         long resume=c.kind.equals("live")?0:prefs.getLong("resume_"+historyKey(c),0);
@@ -295,18 +336,18 @@ public class MainActivity extends Activity {
         startPlayback(c,resume);
     }
     void startPlayback(Playlist.Channel c,long resume){
-        release();current=c;remember(c);title.setText(c.name);refresh();retryCount=0;long token=++playbackToken;
+        boolean reuse=player!=null&&current!=null&&current.kind.equals("live")&&c.kind.equals("live");if(!reuse)release();else if(playbackListener!=null)player.removeListener(playbackListener);current=c;remember(c);title.setText(c.name);refresh();retryCount=0;long token=++playbackToken;
         int mode=prefs.getInt("buffer",1),min=mode==0?5000:mode==2?30000:15000,max=mode==2?60000:30000;
         androidx.media3.exoplayer.DefaultLoadControl control=new androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(min,max,mode==0?500:1500,mode==2?5000:2500).build();
-        player=new ExoPlayer.Builder(this).setLoadControl(control).build();video.setPlayer(player);applyPictureMode();
-        player.addListener(new Player.Listener(){
+        if(!reuse){player=new ExoPlayer.Builder(this).setLoadControl(control).build();video.setPlayer(player);}applyPictureMode();
+        playbackListener=new Player.Listener(){
             @Override public void onPlayerError(PlaybackException e){if(token!=playbackToken)return;if(retryCount<2){retryCount++;now.setText("Reconnecting ("+retryCount+"/2)…");clock.postDelayed(()->{if(token==playbackToken&&player!=null){player.prepare();player.play();}},retryCount*1500L);}else{now.setText("Playback failed — try another stream or Retry.");toast("Playback failed after two retries.");}}
             @Override public void onPlaybackStateChanged(int s){if(token!=playbackToken)return;if(s==Player.STATE_READY)updateNow();if(s==Player.STATE_ENDED&&!c.kind.equals("live"))prefs.edit().remove("resume_"+historyKey(c)).apply();}
-        });
-        MediaItem.Builder item=new MediaItem.Builder().setUri(c.url);String path=Uri.parse(c.url).getPath();if(path!=null&&path.toLowerCase(Locale.ROOT).endsWith(".m3u8"))item.setMimeType(MimeTypes.APPLICATION_M3U8);player.setMediaItem(item.build());if(resume>0)player.seekTo(resume);player.prepare();player.play();if(!c.kind.equals("live")&&!full)setFull(true);
+        };player.addListener(playbackListener);
+        MediaItem.Builder item=new MediaItem.Builder().setUri(c.url);String path=Uri.parse(c.url).getPath();if(path!=null&&path.toLowerCase(Locale.ROOT).endsWith(".m3u8"))item.setMimeType(MimeTypes.APPLICATION_M3U8);player.setMediaItem(item.build());if(resume>0)player.seekTo(resume);player.prepare();player.play();if(c.kind.equals("live")){fetchChannelGuide(Collections.singletonList(c));if(full){video.hideController();showZap();}}else if(!full)setFull(true);
     }
     void release(){playbackToken++;if(player!=null){savePosition();video.setPlayer(null);player.release();player=null;}}
     @Override protected void onStart(){super.onStart();if(current!=null&&player==null)play(current);}
     @Override protected void onStop(){release();super.onStop();}
-    @Override protected void onDestroy(){generation++;epgGeneration++;catalogGeneration++;clock.removeCallbacksAndMessages(null);artwork.close();worker.shutdownNow();catalogWorker.shutdownNow();guideWorker.shutdownNow();release();super.onDestroy();}
+    @Override protected void onDestroy(){generation++;epgGeneration++;catalogGeneration++;clock.removeCallbacksAndMessages(null);artwork.close();worker.shutdownNow();catalogWorker.shutdownNow();guideWorker.shutdownNow();shortGuideWorker.shutdownNow();release();super.onDestroy();}
 }

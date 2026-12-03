@@ -11,3 +11,6 @@ Guide search matches upcoming programme titles and channel names, with unique XM
 The 0.5.2 interface uses a consistent dark TV theme, dedicated guide navigation, readable category rows, a clock and more prominent fullscreen control. Visual polish still requires physical-TV review.
 
 VOD and series accept common wrapped/indexed JSON responses and retry per category when the provider's bulk catalogue is empty or unavailable. Partial failures are visible and refresh retries them. Provider integration is not verified until tested on the actual account.
+
+## 0.6.0
+Guide update in toolbar and guide, XMLTV plus per-stream Xtream EPG fallback, fullscreen D-pad up/down channel switching and left guide shortcut when player controls are hidden, player reuse for live streams, new vector logo and banner and gradient background. Programme availability and actual playback depend on provider and TV. 
