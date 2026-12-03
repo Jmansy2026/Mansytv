@@ -20,7 +20,7 @@ final class MediaCatalog {
             if(!id.matches("[0-9]+"))continue;
             String name=value(s,"name","Title "+id),group=g.getOrDefault(s.optString("category_id"),"Other");
             String detail=value(s,"plot",value(s,"genre",value(s,"rating","")));
-            out.add(new Playlist.Channel(name,group,"",series?"":path(x,"movie",id,extension(s)),kind,id,detail));
+            Playlist.Channel c=new Playlist.Channel(name,group,"",series?"":path(x,"movie",id,extension(s)),kind,id,detail);c.artwork=Playlist.httpUrl(value(s,series?"cover":"stream_icon",""),"");out.add(c);
         }
         return out;
     }

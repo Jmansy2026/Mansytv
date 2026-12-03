@@ -37,10 +37,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.3.0 >/dev/null 2>&1; then
-            gh release upload v0.3.0 MansyTV.apk --clobber
+          if gh release view v0.4.0 >/dev/null 2>&1; then
+            gh release upload v0.4.0 MansyTV.apk --clobber
           else
-            gh release create v0.3.0 MansyTV.apk --title "MansyTV v0.3.0" --notes "Live TV, VOD, TV series, fullscreen video and time-grid guide. Device playback not yet verified."
+            gh release create v0.4.0 MansyTV.apk --title "MansyTV v0.4.0" --notes "Remote-friendly interface, artwork, history, resume, configurable picture and buffer, improved guide. Device playback not yet verified."
           fi
       - name: Update original Downloader link
         if: github.ref == 'refs/heads/main'
@@ -48,4 +48,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload v0.1.0 MansyTV.apk --clobber
-          gh release edit v0.1.0 --title "MansyTV original download (updated to v0.3.0)" --notes "This original download now serves MansyTV v0.3.0 TV, Movies & Series Edition. For version history see the v0.3.0 release."
+          gh release edit v0.1.0 --title "MansyTV original download (updated to v0.4.0)" --notes "This original download now serves MansyTV v0.4.0 Ultimate Player preview. For version history see the v0.4.0 release."

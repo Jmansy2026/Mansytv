@@ -57,7 +57,7 @@ public final class Xtream {
             String epg=s.isNull("epg_channel_id")?"":s.optString("epg_channel_id","");
             String title=s.optString("name","Channel "+id);
             String url=base+"/live/"+enc(user)+"/"+enc(pass)+"/"+id+"."+ext;
-            p.channels.add(new Playlist.Channel(title,group,epg,url));
+            Playlist.Channel c=new Playlist.Channel(title,group,epg,url);c.artwork=Playlist.httpUrl(s.optString("stream_icon",""),"");p.channels.add(c);
         }
         return p;
     }
