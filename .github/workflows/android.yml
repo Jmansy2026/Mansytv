@@ -27,6 +27,20 @@ jobs:
           gradle-version: '8.11.1'
       - run: bash tests/run.sh
       - run: gradle --no-daemon testDebugUnitTest assembleDebug
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android emulator UI smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: gradle --no-daemon connectedDebugAndroidTest
       - run: cp app/build/outputs/apk/debug/app-debug.apk MansyTV.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -37,10 +51,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view v0.4.0 >/dev/null 2>&1; then
-            gh release upload v0.4.0 MansyTV.apk --clobber
+          if gh release view v0.4.1 >/dev/null 2>&1; then
+            gh release upload v0.4.1 MansyTV.apk --clobber
           else
-            gh release create v0.4.0 MansyTV.apk --title "MansyTV v0.4.0" --notes "Remote-friendly interface, artwork, history, resume, configurable picture and buffer, improved guide. Device playback not yet verified."
+            gh release create v0.4.1 MansyTV.apk --title "MansyTV v0.4.1" --notes "Remote-friendly interface, artwork, history, resume, configurable picture and buffer, improved guide. Device playback not yet verified."
           fi
       - name: Update original Downloader link
         if: github.ref == 'refs/heads/main'
@@ -48,4 +62,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload v0.1.0 MansyTV.apk --clobber
-          gh release edit v0.1.0 --title "MansyTV original download (updated to v0.4.0)" --notes "This original download now serves MansyTV v0.4.0 Ultimate Player preview. For version history see the v0.4.0 release."
+          gh release edit v0.1.0 --title "MansyTV original download (updated to v0.4.1)" --notes "This original download now serves MansyTV v0.4.1 Ultimate Player preview. For version history see the v0.4.1 release."

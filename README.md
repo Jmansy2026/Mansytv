@@ -1,7 +1,7 @@
-# MansyTV 0.4.0 — Ultimate Player preview
+# MansyTV 0.4.1 — Ultimate Player preview
 
 Independent TV IPTV player, inspired by the usability of established players, not their source code. No media or user credentials bundled. Use authorised streams only.
 
 Live TV, VOD, series, categories, artwork, remote focus outlines, long-press item actions, favourites, scoped recent viewing and resume, configurable buffering, retry, picture fit/zoom/stretch, timeline guide with descriptions and day navigation, standard Xtream account and M3U login. Back exits fullscreen; Menu opens playback options. Guide and catalogue coverage depend on provider.
 
-CI builds the debug APK and runs model tests. Device UI, stream quality, live provider and actual codec support require testing. No recording, catch-up playback, multiview, parental controls or multiple simultaneous profiles yet. Credentials stored in app-private preferences, not encrypted by the app; prefer HTTPS. Debug signing may require uninstalling previous build.
+CI builds the debug APK, runs model tests and gates publication on a fixture-based Android emulator UI smoke test. Physical TV remote navigation, stream quality, live provider and actual codec support still require testing. Up to 15 saved Xtream accounts with switchable profiles, per-account favourites and history. No recording, catch-up playback, multiview or parental controls yet. Credentials stored in app-private preferences, not encrypted by the app; prefer HTTPS. Debug signing may require uninstalling previous build.
